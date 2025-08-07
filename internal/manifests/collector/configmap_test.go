@@ -1,16 +1,5 @@
 // Copyright The OpenTelemetry Authors
-//
-// Licensed under the Apache License, Version 2.0 (the "License");
-// you may not use this file except in compliance with the License.
-// You may obtain a copy of the License at
-//
-//     http://www.apache.org/licenses/LICENSE-2.0
-//
-// Unless required by applicable law or agreed to in writing, software
-// distributed under the License is distributed on an "AS IS" BASIS,
-// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-// See the License for the specific language governing permissions and
-// limitations under the License.
+// SPDX-License-Identifier: Apache-2.0
 
 package collector
 
@@ -22,6 +11,8 @@ import (
 	colfg "go.opentelemetry.io/collector/featuregate"
 
 	"github.com/decisiveai/opentelemetry-operator/internal/autodetect/certmanager"
+	"github.com/decisiveai/opentelemetry-operator/internal/autodetect/openshift"
+	"github.com/decisiveai/opentelemetry-operator/internal/autodetect/prometheus"
 	"github.com/decisiveai/opentelemetry-operator/internal/config"
 	"github.com/decisiveai/opentelemetry-operator/internal/manifests/manifestutils"
 	"github.com/decisiveai/opentelemetry-operator/internal/naming"
@@ -101,7 +92,7 @@ service:
 `,
 		}
 
-		param, err := newParams("test/test-img", "testdata/http_sd_config_servicemonitor_test.yaml")
+		param, err := newParams("test/test-img", "testdata/http_sd_config_servicemonitor_test.yaml", nil)
 		assert.NoError(t, err)
 
 		hash, _ := manifestutils.GetConfigMapSHA(param.OtelCol.Spec.Config)
@@ -152,8 +143,13 @@ service:
       - prometheus
 `,
 		}
-
-		param, err := newParams("test/test-img", "testdata/http_sd_config_servicemonitor_test.yaml", config.WithCertManagerAvailability(certmanager.Available))
+		param, err := newParams("test/test-img", "testdata/http_sd_config_servicemonitor_test.yaml", &config.Config{
+			CollectorImage:              defaultCollectorImage,
+			TargetAllocatorImage:        defaultTaAllocationImage,
+			OpenShiftRoutesAvailability: openshift.RoutesAvailable,
+			PrometheusCRAvailability:    prometheus.Available,
+			CertManagerAvailability:     certmanager.Available,
+		})
 		require.NoError(t, err)
 		flgs := featuregate.Flags(colfg.GlobalRegistry())
 		err = flgs.Parse([]string{"--feature-gates=operator.targetallocator.mtls"})
@@ -181,5 +177,65 @@ service:
 		expectedLables["app.kubernetes.io/version"] = "0.47.0"
 		assert.NoError(t, err)
 
+	})
+
+	t.Run("Should return expected collector config map without mTLS config", func(t *testing.T) {
+		expectedData := map[string]string{
+			"collector.yaml": `exporters:
+  debug:
+receivers:
+  prometheus:
+    config:
+      scrape_configs:
+      - job_name: serviceMonitor/test/test/0
+        static_configs:
+        - targets: ["prom.domain:1001", "prom.domain:1002", "prom.domain:1003"]
+          labels:
+            my: label
+        file_sd_configs:
+        - files:
+          - file2.json
+service:
+  pipelines:
+    metrics:
+      exporters:
+      - debug
+      receivers:
+      - prometheus
+`,
+		}
+		param, err := newParams("test/test-img", "testdata/http_sd_config_servicemonitor_test.yaml", &config.Config{
+			CollectorImage:              defaultCollectorImage,
+			TargetAllocatorImage:        defaultTaAllocationImage,
+			OpenShiftRoutesAvailability: openshift.RoutesAvailable,
+			PrometheusCRAvailability:    prometheus.Available,
+			CertManagerAvailability:     certmanager.Available,
+		})
+		require.NoError(t, err)
+		flgs := featuregate.Flags(colfg.GlobalRegistry())
+		err = flgs.Parse([]string{"--feature-gates=operator.targetallocator.mtls"})
+		param.TargetAllocator = nil
+		require.NoError(t, err)
+
+		hash, _ := manifestutils.GetConfigMapSHA(param.OtelCol.Spec.Config)
+		expectedName := naming.ConfigMap("test", hash)
+
+		expectedLables["app.kubernetes.io/component"] = "opentelemetry-collector"
+		expectedLables["app.kubernetes.io/name"] = "test-collector"
+		expectedLables["app.kubernetes.io/version"] = "latest"
+
+		actual, err := ConfigMap(param)
+
+		assert.NoError(t, err)
+		assert.Equal(t, expectedName, actual.Name)
+		assert.Equal(t, expectedLables, actual.Labels)
+		assert.Equal(t, len(expectedData), len(actual.Data))
+		for k, expected := range expectedData {
+			assert.YAMLEq(t, expected, actual.Data[k])
+		}
+
+		// Reset the value
+		expectedLables["app.kubernetes.io/version"] = "0.47.0"
+		assert.NoError(t, err)
 	})
 }

@@ -1,16 +1,5 @@
 // Copyright The OpenTelemetry Authors
-//
-// Licensed under the Apache License, Version 2.0 (the "License");
-// you may not use this file except in compliance with the License.
-// You may obtain a copy of the License at
-//
-//     http://www.apache.org/licenses/LICENSE-2.0
-//
-// Unless required by applicable law or agreed to in writing, software
-// distributed under the License is distributed on an "AS IS" BASIS,
-// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-// See the License for the specific language governing permissions and
-// limitations under the License.
+// SPDX-License-Identifier: Apache-2.0
 
 // Package autodetect is for auto-detecting traits from the environment (platform, APIs, ...).
 package autodetect
@@ -18,15 +7,22 @@ package autodetect
 import (
 	"context"
 	"fmt"
+	"slices"
 
+	"github.com/go-logr/logr"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/discovery"
 	"k8s.io/client-go/rest"
 
 	"github.com/decisiveai/opentelemetry-operator/internal/autodetect/certmanager"
+	"github.com/decisiveai/opentelemetry-operator/internal/autodetect/collector"
 	"github.com/decisiveai/opentelemetry-operator/internal/autodetect/fips"
+	"github.com/decisiveai/opentelemetry-operator/internal/autodetect/opampbridge"
 	"github.com/decisiveai/opentelemetry-operator/internal/autodetect/openshift"
 	"github.com/decisiveai/opentelemetry-operator/internal/autodetect/prometheus"
 	autoRBAC "github.com/decisiveai/opentelemetry-operator/internal/autodetect/rbac"
+	"github.com/decisiveai/opentelemetry-operator/internal/autodetect/targetallocator"
+	"github.com/decisiveai/opentelemetry-operator/internal/config"
 	"github.com/decisiveai/opentelemetry-operator/internal/rbac"
 )
 
@@ -38,6 +34,9 @@ type AutoDetect interface {
 	PrometheusCRsAvailability() (prometheus.Availability, error)
 	RBACPermissions(ctx context.Context) (autoRBAC.Availability, error)
 	CertManagerAvailability(ctx context.Context) (certmanager.Availability, error)
+	TargetAllocatorAvailability() (targetallocator.Availability, error)
+	CollectorAvailability() (collector.Availability, error)
+	OpAmpBridgeAvailablity() (opampbridge.Availability, error)
 	FIPSEnabled(ctx context.Context) bool
 }
 
@@ -157,6 +156,158 @@ func (a *autoDetect) CertManagerAvailability(ctx context.Context) (certmanager.A
 	return certmanager.Available, nil
 }
 
+// TargetAllocatorAvailability checks if TargetAllocator CR are available.
+func (a *autoDetect) TargetAllocatorAvailability() (targetallocator.Availability, error) {
+	apiList, err := a.dcl.ServerGroups()
+	if err != nil {
+		return targetallocator.NotAvailable, err
+	}
+
+	apiGroups := apiList.Groups
+	otelGroupIndex := slices.IndexFunc(apiGroups, func(group metav1.APIGroup) bool {
+		return group.Name == "opentelemetry.io"
+	})
+	if otelGroupIndex == -1 {
+		return targetallocator.NotAvailable, nil
+	}
+
+	otelGroup := apiGroups[otelGroupIndex]
+	for _, groupVersion := range otelGroup.Versions {
+		resourceList, err := a.dcl.ServerResourcesForGroupVersion(groupVersion.GroupVersion)
+		if err != nil {
+			return targetallocator.NotAvailable, err
+		}
+		targetAllocatorIndex := slices.IndexFunc(resourceList.APIResources, func(group metav1.APIResource) bool {
+			return group.Kind == "TargetAllocator"
+		})
+		if targetAllocatorIndex >= 0 {
+			return targetallocator.Available, nil
+		}
+	}
+
+	return targetallocator.NotAvailable, nil
+}
+
+// CollectorAvailability checks if OpenTelemetryCollector CR are available.
+func (a *autoDetect) CollectorAvailability() (collector.Availability, error) {
+	apiList, err := a.dcl.ServerGroups()
+	if err != nil {
+		return collector.NotAvailable, err
+	}
+
+	apiGroups := apiList.Groups
+	otelGroupIndex := slices.IndexFunc(apiGroups, func(group metav1.APIGroup) bool {
+		return group.Name == "opentelemetry.io"
+	})
+	if otelGroupIndex == -1 {
+		return collector.NotAvailable, nil
+	}
+
+	otelGroup := apiGroups[otelGroupIndex]
+	for _, groupVersion := range otelGroup.Versions {
+		resourceList, err := a.dcl.ServerResourcesForGroupVersion(groupVersion.GroupVersion)
+		if err != nil {
+			return collector.NotAvailable, err
+		}
+		collectorIndex := slices.IndexFunc(resourceList.APIResources, func(group metav1.APIResource) bool {
+			return group.Kind == "OpenTelemetryCollector"
+		})
+		if collectorIndex >= 0 {
+			return collector.Available, nil
+		}
+	}
+
+	return collector.NotAvailable, nil
+}
+
+// OpAmpBridgeAvailablity checks if OpAMPBridge CR are available.
+func (a *autoDetect) OpAmpBridgeAvailablity() (opampbridge.Availability, error) {
+	apiList, err := a.dcl.ServerGroups()
+	if err != nil {
+		return opampbridge.NotAvailable, err
+	}
+
+	apiGroups := apiList.Groups
+	otelGroupIndex := slices.IndexFunc(apiGroups, func(group metav1.APIGroup) bool {
+		return group.Name == "opentelemetry.io"
+	})
+	if otelGroupIndex == -1 {
+		return opampbridge.NotAvailable, nil
+	}
+
+	otelGroup := apiGroups[otelGroupIndex]
+	for _, groupVersion := range otelGroup.Versions {
+		resourceList, err := a.dcl.ServerResourcesForGroupVersion(groupVersion.GroupVersion)
+		if err != nil {
+			return opampbridge.NotAvailable, err
+		}
+		index := slices.IndexFunc(resourceList.APIResources, func(group metav1.APIResource) bool {
+			return group.Kind == "OpAMPBridge"
+		})
+		if index >= 0 {
+			return opampbridge.Available, nil
+		}
+	}
+
+	return opampbridge.NotAvailable, nil
+}
+
 func (a *autoDetect) FIPSEnabled(_ context.Context) bool {
 	return fips.IsFipsEnabled()
+}
+
+// ApplyAutoDetect attempts to automatically detect relevant information for this operator.
+func ApplyAutoDetect(autoDetect AutoDetect, c *config.Config, logger logr.Logger) error {
+	logger.V(2).Info("auto-detecting the configuration based on the environment")
+
+	ora, err := autoDetect.OpenShiftRoutesAvailability()
+	if err != nil {
+		return err
+	}
+	c.OpenShiftRoutesAvailability = ora
+	logger.V(2).Info("openshift routes detected", "availability", ora)
+
+	pcrd, err := autoDetect.PrometheusCRsAvailability()
+	if err != nil {
+		return err
+	}
+	c.PrometheusCRAvailability = pcrd
+	logger.V(2).Info("prometheus cr detected", "availability", pcrd)
+
+	rAuto, err := autoDetect.RBACPermissions(context.Background())
+	if err != nil {
+		logger.V(2).Info("the rbac permissions are not set for the operator", "reason", err)
+	}
+	c.CreateRBACPermissions = rAuto
+	logger.V(2).Info("create rbac permissions detected", "availability", rAuto)
+
+	cmAvl, err := autoDetect.CertManagerAvailability(context.Background())
+	if err != nil {
+		logger.V(2).Info("the cert manager crd and permissions are not set for the operator", "reason", err)
+	}
+	c.CertManagerAvailability = cmAvl
+	logger.V(2).Info("the cert manager crd and permissions are set for the operator", "availability", cmAvl)
+
+	taAvl, err := autoDetect.TargetAllocatorAvailability()
+	if err != nil {
+		return err
+	}
+	c.TargetAllocatorAvailability = taAvl
+	logger.V(2).Info("determined TargetAllocator CRD availability", "availability", cmAvl)
+
+	coAvl, err := autoDetect.CollectorAvailability()
+	if err != nil {
+		return err
+	}
+	c.CollectorAvailability = coAvl
+	logger.V(2).Info("determined Collector CRD availability", "availability", coAvl)
+
+	opAvl, err := autoDetect.OpAmpBridgeAvailablity()
+	if err != nil {
+		return err
+	}
+	c.OpAmpBridgeAvailability = opAvl
+	logger.V(2).Info("determined OpAmpBridge CRD availability", "availability", coAvl)
+
+	return nil
 }

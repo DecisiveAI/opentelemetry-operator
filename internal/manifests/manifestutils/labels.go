@@ -1,16 +1,5 @@
 // Copyright The OpenTelemetry Authors
-//
-// Licensed under the Apache License, Version 2.0 (the "License");
-// you may not use this file except in compliance with the License.
-// You may obtain a copy of the License at
-//
-//     http://www.apache.org/licenses/LICENSE-2.0
-//
-// Unless required by applicable law or agreed to in writing, software
-// distributed under the License is distributed on an "AS IS" BASIS,
-// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-// See the License for the specific language governing permissions and
-// limitations under the License.
+// SPDX-License-Identifier: Apache-2.0
 
 package manifestutils
 
@@ -18,6 +7,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/go-logr/logr"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"github.com/decisiveai/opentelemetry-operator/apis/v1alpha1"
@@ -39,7 +29,7 @@ func Labels(instance metav1.ObjectMeta, name string, image string, component str
 	var versionLabel string
 	// new map every time, so that we don't touch the instance's label
 	base := map[string]string{}
-	if nil != instance.Labels {
+	if instance.Labels != nil {
 		for k, v := range instance.Labels {
 			if !IsFilteredSet(k, filterLabels) {
 				base[k] = v
@@ -98,4 +88,16 @@ func TASelectorLabels(instance v1alpha1.TargetAllocator, component string) map[s
 		selectorLabels["app.kubernetes.io/name"] = naming.TargetAllocator(instance.Name)
 	}
 	return selectorLabels
+}
+
+// AddExtraLabels adds extra labels to the ServiceMonitor labels map.
+func AddExtraLabels(logger *logr.Logger, labels map[string]string, extraLabels map[string]string) {
+	for k, v := range extraLabels {
+		if existingValue, exists := (labels)[k]; exists {
+			if existingValue != v {
+				logger.Info("Overwriting label", "label", k, "old value", existingValue, "new value", v)
+			}
+		}
+		labels[k] = v
+	}
 }
