@@ -1,21 +1,9 @@
 // Copyright The OpenTelemetry Authors
-//
-// Licensed under the Apache License, Version 2.0 (the "License");
-// you may not use this file except in compliance with the License.
-// You may obtain a copy of the License at
-//
-//     http://www.apache.org/licenses/LICENSE-2.0
-//
-// Unless required by applicable law or agreed to in writing, software
-// distributed under the License is distributed on an "AS IS" BASIS,
-// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-// See the License for the specific language governing permissions and
-// limitations under the License.
+// SPDX-License-Identifier: Apache-2.0
 
 package targetallocator
 
 import (
-	"os"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -40,7 +28,9 @@ var logger = logf.Log.WithName("unit-tests")
 func TestContainerNewDefault(t *testing.T) {
 	// prepare
 	targetAllocator := v1alpha1.TargetAllocator{}
-	cfg := config.New(config.WithTargetAllocatorImage("default-image"))
+	cfg := config.Config{
+		TargetAllocatorImage: "default-image",
+	}
 
 	// test
 	c := Container(cfg, logger, targetAllocator)
@@ -58,7 +48,9 @@ func TestContainerWithImageOverridden(t *testing.T) {
 			},
 		},
 	}
-	cfg := config.New(config.WithTargetAllocatorImage("default-image"))
+	cfg := config.Config{
+		TargetAllocatorImage: "default-image",
+	}
 
 	// test
 	c := Container(cfg, logger, targetAllocator)
@@ -145,7 +137,9 @@ func TestContainerHasEnvVars(t *testing.T) {
 			},
 		},
 	}
-	cfg := config.New(config.WithTargetAllocatorImage("default-image"))
+	cfg := config.Config{
+		TargetAllocatorImage: "default-image",
+	}
 
 	expected := corev1.Container{
 		Name:  "ta-container",
@@ -212,9 +206,7 @@ func TestContainerHasEnvVars(t *testing.T) {
 }
 
 func TestContainerHasProxyEnvVars(t *testing.T) {
-	err := os.Setenv("NO_PROXY", "localhost")
-	require.NoError(t, err)
-	defer os.Unsetenv("NO_PROXY")
+	t.Setenv("NO_PROXY", "localhost")
 
 	// prepare
 	targetAllocator := v1alpha1.TargetAllocator{
@@ -229,7 +221,9 @@ func TestContainerHasProxyEnvVars(t *testing.T) {
 			},
 		},
 	}
-	cfg := config.New(config.WithTargetAllocatorImage("default-image"))
+	cfg := config.Config{
+		TargetAllocatorImage: "default-image",
+	}
 
 	// test
 	c := Container(cfg, logger, targetAllocator)
@@ -254,7 +248,9 @@ func TestContainerDoesNotOverrideEnvVars(t *testing.T) {
 			},
 		},
 	}
-	cfg := config.New(config.WithTargetAllocatorImage("default-image"))
+	cfg := config.Config{
+		TargetAllocatorImage: "default-image",
+	}
 
 	expected := corev1.Container{
 		Name:  "ta-container",
@@ -396,7 +392,9 @@ func TestContainerWithCertManagerAvailable(t *testing.T) {
 	err := flgs.Parse([]string{"--feature-gates=operator.targetallocator.mtls"})
 	require.NoError(t, err)
 
-	cfg := config.New(config.WithCertManagerAvailability(certmanager.Available))
+	cfg := config.Config{
+		CertManagerAvailability: certmanager.Available,
+	}
 
 	// test
 	c := Container(cfg, logger, targetAllocator)

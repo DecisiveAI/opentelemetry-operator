@@ -1,16 +1,5 @@
 // Copyright The OpenTelemetry Authors
-//
-// Licensed under the Apache License, Version 2.0 (the "License");
-// you may not use this file except in compliance with the License.
-// You may obtain a copy of the License at
-//
-//     http://www.apache.org/licenses/LICENSE-2.0
-//
-// Unless required by applicable law or agreed to in writing, software
-// distributed under the License is distributed on an "AS IS" BASIS,
-// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-// See the License for the specific language governing permissions and
-// limitations under the License.
+// SPDX-License-Identifier: Apache-2.0
 
 package collector
 
@@ -26,7 +15,7 @@ import (
 )
 
 func TestPrometheusParser(t *testing.T) {
-	param, err := newParams("test/test-img", "testdata/http_sd_config_test.yaml")
+	param, err := newParams("test/test-img", "testdata/http_sd_config_test.yaml", nil)
 	assert.NoError(t, err)
 
 	t.Run("should update config with targetAllocator block if block not present", func(t *testing.T) {
@@ -53,7 +42,7 @@ func TestPrometheusParser(t *testing.T) {
 
 	t.Run("should update config with targetAllocator block if block already present", func(t *testing.T) {
 		// Set up the test scenario
-		paramTa, err := newParams("test/test-img", "testdata/http_sd_config_ta_test.yaml")
+		paramTa, err := newParams("test/test-img", "testdata/http_sd_config_ta_test.yaml", nil)
 		require.NoError(t, err)
 
 		actualConfig, err := ReplaceConfig(paramTa.OtelCol, param.TargetAllocator)
@@ -111,7 +100,7 @@ func TestPrometheusParser(t *testing.T) {
 }
 
 func TestReplaceConfig(t *testing.T) {
-	param, err := newParams("test/test-img", "testdata/relabel_config_original.yaml")
+	param, err := newParams("test/test-img", "testdata/relabel_config_original.yaml", nil)
 	assert.NoError(t, err)
 
 	t.Run("should not modify config when TargetAllocator is disabled", func(t *testing.T) {

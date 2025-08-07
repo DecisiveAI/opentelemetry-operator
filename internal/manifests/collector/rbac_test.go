@@ -1,16 +1,5 @@
 // Copyright The OpenTelemetry Authors
-//
-// Licensed under the Apache License, Version 2.0 (the "License");
-// you may not use this file except in compliance with the License.
-// You may obtain a copy of the License at
-//
-//     http://www.apache.org/licenses/LICENSE-2.0
-//
-// Unless required by applicable law or agreed to in writing, software
-// distributed under the License is distributed on an "AS IS" BASIS,
-// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-// See the License for the specific language governing permissions and
-// limitations under the License.
+// SPDX-License-Identifier: Apache-2.0
 
 package collector
 
@@ -25,7 +14,7 @@ import (
 func TestDesiredClusterRoles(t *testing.T) {
 
 	// No Cluster Roles
-	params, err := newParams("", "testdata/prometheus-exporter.yaml")
+	params, err := newParams("", "testdata/prometheus-exporter.yaml", nil)
 	assert.NoError(t, err, "No")
 
 	cr, err := ClusterRole(params)
@@ -59,10 +48,42 @@ func TestDesiredClusterRoles(t *testing.T) {
 				},
 			},
 		},
+		{
+			desc:       "k8s_observer extension - all resources enabled",
+			configPath: "testdata/rbac_k8sobserver_extension.yaml",
+			expectedRules: []rbacv1.PolicyRule{
+				{
+					APIGroups: []string{""},
+					Resources: []string{"pods"},
+					Verbs:     []string{"list", "watch"},
+				},
+				{
+					APIGroups: []string{""},
+					Resources: []string{"services"},
+					Verbs:     []string{"list", "watch"},
+				},
+				{
+					APIGroups: []string{""},
+					Resources: []string{"nodes"},
+					Verbs:     []string{"list", "watch"},
+				},
+			},
+		},
+		{
+			desc:       "k8s_observer extension - only pods enabled",
+			configPath: "testdata/rbac_k8sobserver_partial.yaml",
+			expectedRules: []rbacv1.PolicyRule{
+				{
+					APIGroups: []string{""},
+					Resources: []string{"pods"},
+					Verbs:     []string{"list", "watch"},
+				},
+			},
+		},
 	}
 
 	for _, test := range tests {
-		params, err := newParams("", test.configPath)
+		params, err := newParams("", test.configPath, nil)
 		assert.NoError(t, err, test.desc)
 
 		cr, err := ClusterRole(params)
@@ -74,7 +95,7 @@ func TestDesiredClusterRoles(t *testing.T) {
 func TestDesiredClusterRolBinding(t *testing.T) {
 
 	// No ClusterRoleBinding
-	params, err := newParams("", "testdata/prometheus-exporter.yaml")
+	params, err := newParams("", "testdata/prometheus-exporter.yaml", nil)
 	assert.NoError(t, err)
 
 	crb, err := ClusterRoleBinding(params)
@@ -82,7 +103,7 @@ func TestDesiredClusterRolBinding(t *testing.T) {
 	assert.Nil(t, crb)
 
 	// Create ClusterRoleBinding
-	params, err = newParams("", "testdata/rbac_resourcedetectionprocessor_k8s.yaml")
+	params, err = newParams("", "testdata/rbac_resourcedetectionprocessor_k8s.yaml", nil)
 	assert.NoError(t, err)
 
 	crb, err = ClusterRoleBinding(params)

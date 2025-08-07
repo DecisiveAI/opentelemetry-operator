@@ -1,16 +1,5 @@
 // Copyright The OpenTelemetry Authors
-//
-// Licensed under the Apache License, Version 2.0 (the "License");
-// you may not use this file except in compliance with the License.
-// You may obtain a copy of the License at
-//
-//     http://www.apache.org/licenses/LICENSE-2.0
-//
-// Unless required by applicable law or agreed to in writing, software
-// distributed under the License is distributed on an "AS IS" BASIS,
-// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-// See the License for the specific language governing permissions and
-// limitations under the License.
+// SPDX-License-Identifier: Apache-2.0
 
 package v1beta1
 
@@ -29,7 +18,7 @@ type (
 const (
 	// IngressTypeIngress specifies that an ingress should be created.
 	IngressTypeIngress IngressType = "ingress"
-	// IngressTypeRoute IngressTypeOpenshiftRoute specifies that an route should be created.
+	// IngressTypeRoute IngressTypeOpenshiftRoute specifies that a route should be created.
 	IngressTypeRoute IngressType = "route"
 	// mydecisive.
 	// IngressTypeAws specifies that an aws specific ngress should be created.
@@ -48,10 +37,10 @@ const (
 	// TLSRouteTerminationTypeEdge indicates that encryption should be terminated
 	// at the edge router.
 	TLSRouteTerminationTypeEdge TLSRouteTerminationType = "edge"
-	// TLSTerminationPassthrough indicates that the destination service is
+	// TLSRouteTerminationTypePassthrough indicates that the destination service is
 	// responsible for decrypting traffic.
 	TLSRouteTerminationTypePassthrough TLSRouteTerminationType = "passthrough"
-	// TLSTerminationReencrypt indicates that traffic will be decrypted on the edge
+	// TLSRouteTerminationTypeReencrypt indicates that traffic will be decrypted on the edge
 	// and re-encrypt using a new certificate.
 	TLSRouteTerminationTypeReencrypt TLSRouteTerminationType = "reencrypt"
 )
@@ -70,18 +59,6 @@ const (
 	// receiver port. The port name is used as a subdomain for the host defined in the Ingress e.g. otlp-http.example.com.
 	IngressRuleTypeSubdomain IngressRuleType = "subdomain"
 )
-
-// mydecisive
-// IngressService defines Service properties related to Ingress configuration.
-type IngressService struct {
-	// Type defines the type of the Service.
-	// +kubebuilder:validation:Enum=ClusterIP;NodePort;LoadBalancer;ExternalName
-	// +optional
-	Type corev1.ServiceType `json:"type"`
-	// Annotations to add to service.
-	// +optional
-	Annotations map[string]string `json:"annotations,omitempty"`
-}
 
 // Ingress is used to specify how OpenTelemetry Collector is exposed. This
 // functionality is only available if one of the valid modes is set.
@@ -127,6 +104,7 @@ type Ingress struct {
 	// type "route" is used.
 	// +optional
 	Route OpenShiftRoute `json:"route,omitempty"`
+
 	// mydecisive,
 	// +optional
 	GrpcService *IngressService `json:"grpcService,omitempty"`
@@ -146,4 +124,16 @@ type Ingress struct {
 type OpenShiftRoute struct {
 	// Termination indicates termination type. By default "edge" is used.
 	Termination TLSRouteTerminationType `json:"termination,omitempty"`
+}
+
+// mydecisive
+// IngressService defines Service properties related to Ingress configuration.
+type IngressService struct {
+	// Type defines the type of the Service.
+	// +kubebuilder:validation:Enum=ClusterIP;NodePort;LoadBalancer;ExternalName
+	// +optional
+	Type corev1.ServiceType `json:"type"`
+	// Annotations to add to service.
+	// +optional
+	Annotations map[string]string `json:"annotations,omitempty"`
 }

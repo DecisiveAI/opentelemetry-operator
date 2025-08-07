@@ -1,16 +1,5 @@
 // Copyright The OpenTelemetry Authors
-//
-// Licensed under the Apache License, Version 2.0 (the "License");
-// you may not use this file except in compliance with the License.
-// You may obtain a copy of the License at
-//
-//     http://www.apache.org/licenses/LICENSE-2.0
-//
-// Unless required by applicable law or agreed to in writing, software
-// distributed under the License is distributed on an "AS IS" BASIS,
-// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-// See the License for the specific language governing permissions and
-// limitations under the License.
+// SPDX-License-Identifier: Apache-2.0
 
 package sidecar
 
@@ -78,7 +67,9 @@ func TestAddNativeSidecar(t *testing.T) {
 
 	otelcolYaml, err := otelcol.Spec.Config.Yaml()
 	require.NoError(t, err)
-	cfg := config.New(config.WithCollectorImage("some-default-image"))
+	cfg := config.Config{
+		CollectorImage: "some-default-image",
+	}
 
 	// test
 	changed, err := add(cfg, logger, otelcol, pod, nil)
@@ -164,7 +155,9 @@ func TestAddSidecarWhenNoSidecarExists(t *testing.T) {
 
 	otelcolYaml, err := otelcol.Spec.Config.Yaml()
 	require.NoError(t, err)
-	cfg := config.New(config.WithCollectorImage("some-default-image"))
+	cfg := config.Config{
+		CollectorImage: "some-default-image",
+	}
 
 	// test
 	changed, err := add(cfg, logger, otelcol, pod, nil)
@@ -217,7 +210,9 @@ func TestAddSidecarWhenOneExistsAlready(t *testing.T) {
 		},
 	}
 	otelcol := v1beta1.OpenTelemetryCollector{}
-	cfg := config.New(config.WithCollectorImage("some-default-image"))
+	cfg := config.Config{
+		CollectorImage: "some-default-image",
+	}
 
 	// test
 	changed, err := add(cfg, logger, otelcol, pod, nil)
@@ -329,7 +324,9 @@ func TestAddSidecarWithAditionalEnv(t *testing.T) {
 			Namespace: "some-app",
 		},
 	}
-	cfg := config.New(config.WithCollectorImage("some-default-image"))
+	cfg := config.Config{
+		CollectorImage: "some-default-image",
+	}
 
 	extraEnv := corev1.EnvVar{
 		Name:  "extraenv",

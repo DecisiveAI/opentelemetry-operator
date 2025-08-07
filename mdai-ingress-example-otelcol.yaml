@@ -40,7 +40,8 @@ spec:
       kubernetes.io/ingress.class: alb
     grpcService:
       type: NodePort
-      some.grpc.service.annotation: some-grpc-service-annotation-value  
+      annotations:
+        some.grpc.service.annotation: some-grpc-service-annotation-value
     nonGrpcService:
       type: LoadBalancer
       annotations:
